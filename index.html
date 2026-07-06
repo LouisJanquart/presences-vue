@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Presences Vue</title>
+    <style>
+      :root {
+        --green-bg: #ecfdf5;
+        --green-border: #10b981;
+        --green-text: #065f46;
+
+        --red-bg: #fef2f2;
+        --red-border: #ef4444;
+        --red-text: #7f1d1d;
+
+        --card-bg: #fff;
+        --card-border: #e5e7eb;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+      }
+
+      body {
+        padding: 1rem;
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+
+      .container {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .cards {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      }
+
+      .card {
+        border: 1px solid var(--card-border);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        background: var(--card-bg);
+        transition: background-color 0.2s ease, border-color 0.2s ease,
+          transform 0.05s ease;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .card.present {
+        background: var(--green-bg);
+        border-color: var(--green-border);
+        color: var(--green-text);
+      }
+
+      .card.absent {
+        background: var(--red-bg);
+        border-color: var(--red-border);
+        color: var(--red-text);
+      }
+
+      .name {
+        font-weight: 600;
+        font-size: 1rem;
+      }
+
+      .action {
+        border: 1px solid currentColor;
+        background: transparent;
+        padding: 0.5rem 1rem;
+        border-radius: 2rem;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+
+      .card.present .action {
+        color: var(--green-text);
+      }
+      .card.absent .action {
+        color: var(--red-text);
+      }
+
+      .action:active {
+        transform: scale(0.98);
+      }
+    </style>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const { createApp } = Vue;
+
+      // Composant enfant : une "carte" par étudiant
+      // - Reçoit les infos d'un étudiant via des props
+      // - N'édite pas directement la prop `present`
+      // - Émet un événement custom "toggle" pour demander au parent de changer l'état
+      const card = {
+        name: "card",
+        props: {
+          firstname: {
+            type: String,
+          },
+          lastname: {
+            type: String,
+          },
+          present: {
+            type: Boolean,
+            default: false,
+          },
+        },
+        data() {
+          return {};
+        },
+        // Déclare l'événement que le composant peut émettre
+        emits: ["toggle"],
+        template: `
+          <div class="card" :class="present ? 'present' : 'absent'"> <!-- class dynamique basée sur l'état -->
+            <p> {{ firstname }} {{ lastname }}</p>
+            <button class="action" @click="toggle">{{ present ? "Absent" : "Présent" }}</button>
+          </div>
+        `,
+        methods: {
+          // Important : on ne mute pas une prop dans l'enfant (les props sont en lecture seule).
+          // On suit le pattern "events up" : on demande au parent de mettre à jour la source de vérité
+          // en émettant la nouvelle valeur souhaitée (l'inverse de l'actuelle).
+          toggle() {
+            this.$emit("toggle", !this.present);
+          },
+        },
+      };
+
+      // Composant parent : détient la "source de vérité" (state) pour tous les étudiants
+      // - Passe les données aux enfants via props ("props down")
+      // - Écoute l'événement "toggle" des enfants et met à jour le state ("events up")
+      createApp({
+        name: "app",
+        components: {
+          card,
+        },
+        data() {
+          return {
+            students: [
+              { firstname: "John", lastname: "Doe", present: false },
+              { firstname: "Jane", lastname: "Smith", present: false },
+              { firstname: "Alice", lastname: "Johnson", present: false },
+              { firstname: "Bob", lastname: "Brown", present: false },
+              { firstname: "Charlie", lastname: "Davis", present: false },
+              { firstname: "Eve", lastname: "White", present: false },
+              { firstname: "Frank", lastname: "Black", present: false },
+            ],
+          };
+        },
+        computed: {
+          // Propriété calculée réactive : recompte à chaque changement de `students`
+          presentCount() {
+            return this.students.filter((student) => student.present).length;
+          },
+        },
+        methods: {
+          // Handler pour l'événement "toggle" émis par une carte
+          // On met à jour la donnée du parent ; la nouvelle valeur redescend dans l'enfant via la prop
+          onToggle(index, value) {
+            this.students[index].present = value;
+          },
+        },
+        template: `
+          <div class="container">
+            <h1>Liste des étudiants</h1>
+            <p><span v-if="presentCount > 1">Présents</span><span v-else>Présent</span> : {{ presentCount }} / {{ students.length }}</p>
+            <div class="cards">
+            <card
+              v-for="(student, index) in students"
+              :key="index"
+              v-bind="student"
+              @toggle="onToggle(index, $event)"
+            ></card>
+            </div>
+          </div>
+        `,
+      }).mount("#app");
+    </script>
+  </body>
+</html>
